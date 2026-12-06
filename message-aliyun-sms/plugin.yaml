@@ -1,0 +1,114 @@
+id: message-aliyun-sms
+group: message
+name: 阿里云短信消息渠道
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: 通过阿里云短信 SendSms API 发送系统消息通知。
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 注册消息渠道 Hook, en: Register the message channel hook }
+    effect: { zh-CN: 系统消息模块可发现并调用阿里云短信消息渠道, en: The message module can discover and invoke the Aliyun SMS channel }
+  - permission: setting.define
+    purpose: { zh-CN: 注册阿里云短信配置项, en: Register Aliyun SMS settings }
+    effect: { zh-CN: 管理员可在系统设置中配置 AccessKey、签名和模板, en: Admins can configure AccessKey, sign name, and template in system settings }
+  - permission: setting.read
+    purpose: { zh-CN: 读取阿里云短信配置, en: Read Aliyun SMS settings }
+    effect: { zh-CN: 发送通知时使用管理员配置的短信模板和接收手机号, en: Notifications are sent with configured SMS template and phone numbers }
+  - permission: network.access
+    purpose: { zh-CN: 调用阿里云短信 API, en: Call Aliyun SMS API }
+    effect: { zh-CN: 插件会向阿里云短信服务发起 HTTPS 请求, en: The plugin sends HTTPS requests to Aliyun SMS service }
+
+network:
+  egress:
+    - name: aliyun_sms_api
+      schemes: [https]
+      hosts: ["dysmsapi.aliyuncs.com", "*.aliyuncs.com"]
+      methods: [GET]
+      timeout_seconds: 30
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 调用阿里云短信 SendSms API, en: Call Aliyun SMS SendSms API }
+
+settings:
+  - key: enabled
+    label: 启用阿里云短信渠道
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 10
+  - key: access_key_id
+    label: AccessKey ID
+    description: ''
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 20
+  - key: access_key_secret
+    label: AccessKey Secret
+    description: ''
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 30
+  - key: sign_name
+    label: 短信签名
+    description: 已审核通过的签名名称
+    type: str
+    default: ''
+    ui:
+      component: text
+      required: true
+      order: 40
+  - key: template_code
+    label: 短信模板 Code
+    description: 已审核通过的模板 Code
+    type: str
+    default: ''
+    ui:
+      component: text
+      required: true
+      order: 50
+  - key: phone_numbers
+    label: 接收手机号
+    description: 多个用英文逗号分隔
+    type: str
+    default: ''
+    ui:
+      component: text
+      order: 60
+  - key: template_param_json
+    label: 模板参数 JSON
+    description: 值支持 {site_name}、{site_url}、{title}、{content}、{recipient_count} 占位符
+    type: str
+    default: '{"title":"{title}","content":"{content}"}'
+    ui:
+      component: textarea
+      component_props:
+        language: json
+      order: 70
+  - key: endpoint
+    label: 阿里云短信 Endpoint
+    description: ''
+    type: str
+    default: 'https://dysmsapi.aliyuncs.com'
+    ui:
+      component: text
+      order: 80
+  - key: timeout_seconds
+    label: 请求超时（秒）
+    description: ''
+    type: int
+    default: 5
+    ui:
+      component: number
+      component_props: { min: 1, max: 30, step: 1 }
+      order: 90

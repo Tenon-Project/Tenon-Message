@@ -1,0 +1,121 @@
+id: message-smtp
+group: message
+name: SMTP 邮件消息渠道
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: 通过管理员配置的 SMTP 服务发送系统邮件通知。
+auto_enable: true
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 注册邮件消息渠道 Hook, en: Register the email message channel hook }
+    effect: { zh-CN: 系统消息模块可发现并调用 email 渠道, en: The message module can discover and invoke the email channel }
+  - permission: setting.define
+    purpose: { zh-CN: 注册 SMTP 邮件配置项, en: Register SMTP settings }
+    effect: { zh-CN: 管理员可在插件设置中配置 SMTP 服务, en: Admins can configure SMTP in plugin settings }
+  - permission: setting.read
+    purpose: { zh-CN: 读取 SMTP 邮件配置, en: Read SMTP settings }
+    effect: { zh-CN: 发送邮件时使用管理员配置的 SMTP 服务, en: Email delivery uses the configured SMTP service }
+
+system_services:
+  smtp:
+    - operation: send
+      purpose: { zh-CN: 使用本插件的 Secret 引用投递 SMTP 邮件, en: Deliver SMTP email using this plugin's secret reference }
+    - operation: connection.test
+      purpose: { zh-CN: 在管理员显式触发时投递 SMTP 连通性测试邮件, en: Deliver an SMTP connectivity test only when an administrator requests it }
+
+settings:
+  - key: enabled
+    label: 启用 SMTP 邮件渠道
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 10
+  - key: host
+    label: SMTP 服务器地址
+    description: 邮件服务器主机名或 IP
+    type: str
+    default: ''
+    ui:
+      component: text
+      required: true
+      order: 20
+  - key: port
+    label: SMTP 服务器端口
+    description: ''
+    type: int
+    default: 465
+    ui:
+      component: number
+      required: true
+      component_props: { min: 1, max: 65535, step: 1 }
+      order: 30
+  - key: username
+    label: SMTP 用户名
+    description: ''
+    type: str
+    default: ''
+    ui:
+      component: text
+      order: 40
+  - key: password
+    label: SMTP 密码
+    description: 密码或授权码
+    type: secret
+    default: ''
+    ui:
+      component: password
+      order: 50
+  - key: ssl
+    label: 使用 SSL
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 60
+  - key: starttls
+    label: 非 SSL 时启用 STARTTLS
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 70
+  - key: from_address
+    label: 发件人地址
+    description: 留空时默认使用 SMTP 用户名
+    type: str
+    default: ''
+    ui:
+      component: text
+      order: 80
+  - key: from_name
+    label: 发件人名称
+    description: ''
+    type: str
+    default: ''
+    ui:
+      component: text
+      order: 90
+  - key: subject_template
+    label: 邮件标题模板
+    description: 支持 {site_name}、{title} 占位符
+    type: str
+    default: "【{site_name}】{title}"
+    ui:
+      component: text
+      order: 100
+  - key: timeout_seconds
+    label: SMTP 连接超时（秒）
+    description: ''
+    type: int
+    default: 5
+    ui:
+      component: number
+      component_props: { min: 1, max: 30, step: 1 }
+      order: 110

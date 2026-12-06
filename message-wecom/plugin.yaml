@@ -1,0 +1,85 @@
+id: message-wecom
+group: message
+name: 企业微信消息渠道
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: 通过企业微信群机器人发送系统消息通知。
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 注册消息渠道 Hook, en: Register the message channel hook }
+    effect: { zh-CN: 系统消息模块可发现并调用企业微信消息渠道, en: The message module can discover and invoke the WeCom channel }
+  - permission: setting.define
+    purpose: { zh-CN: 注册企业微信机器人配置项, en: Register WeCom bot settings }
+    effect: { zh-CN: 管理员可在系统设置中配置企业微信 Webhook, en: Admins can configure the WeCom webhook in system settings }
+  - permission: setting.read
+    purpose: { zh-CN: 读取企业微信机器人配置, en: Read WeCom bot settings }
+    effect: { zh-CN: 发送通知时使用管理员配置的 Webhook 和提及名单, en: Notifications are sent with the configured webhook and mention lists }
+  - permission: network.access
+    purpose: { zh-CN: 调用企业微信机器人 Webhook, en: Call the WeCom bot webhook }
+    effect: { zh-CN: 插件会向配置的企业微信 Webhook 发起 HTTPS 请求, en: The plugin sends HTTPS requests to the configured WeCom webhook }
+
+network:
+  egress:
+    - name: wecom_webhook
+      schemes: [https]
+      hosts: ["qyapi.weixin.qq.com"]
+      methods: [POST]
+      timeout_seconds: 30
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 调用企业微信群机器人 Webhook, en: Call WeCom group bot webhook }
+
+settings:
+  - key: enabled
+    label: 启用企业微信消息渠道
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 10
+  - key: webhook_url
+    label: 企业微信机器人 Webhook
+    description: 企业微信群机器人 Webhook 地址
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 20
+  - key: mentioned_list
+    label: 提及成员 UserID
+    description: 多个用英文逗号分隔，@all 表示所有人
+    type: str
+    default: ''
+    ui:
+      component: text
+      order: 30
+  - key: mentioned_mobile_list
+    label: 提及手机号
+    description: 多个用英文逗号分隔
+    type: str
+    default: ''
+    ui:
+      component: password
+      order: 40
+  - key: message_template
+    label: 企业微信消息模板
+    description: 支持 {site_name}、{site_url}、{title}、{content}、{recipient_count} 占位符
+    type: str
+    default: "【{site_name}】{title}\n{content}"
+    ui:
+      component: textarea
+      order: 50
+  - key: timeout_seconds
+    label: 请求超时（秒）
+    description: ''
+    type: int
+    default: 5
+    ui:
+      component: number
+      component_props: { min: 1, max: 30, step: 1 }
+      order: 60

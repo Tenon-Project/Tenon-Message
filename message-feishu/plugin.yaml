@@ -1,0 +1,82 @@
+id: message-feishu
+group: message
+name: 飞书消息渠道
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: 通过飞书自定义机器人发送系统消息通知。
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 注册消息渠道 Hook, en: Register the message channel hook }
+    effect: { zh-CN: 系统消息模块可发现并调用飞书消息渠道, en: The message module can discover and invoke the Feishu channel }
+  - permission: setting.define
+    purpose: { zh-CN: 注册飞书机器人配置项, en: Register Feishu bot settings }
+    effect: { zh-CN: 管理员可在系统设置中配置飞书 Webhook 和签名密钥, en: Admins can configure the Feishu webhook and signing secret in system settings }
+  - permission: setting.read
+    purpose: { zh-CN: 读取飞书机器人配置, en: Read Feishu bot settings }
+    effect: { zh-CN: 发送通知时使用管理员配置的 Webhook 和密钥, en: Notifications are sent with the configured webhook and secret }
+  - permission: network.access
+    purpose: { zh-CN: 调用飞书机器人 Webhook, en: Call the Feishu bot webhook }
+    effect: { zh-CN: 插件会向配置的飞书 Webhook 发起 HTTPS 请求, en: The plugin sends HTTPS requests to the configured Feishu webhook }
+
+network:
+  egress:
+    - name: feishu_webhook
+      schemes: [https]
+      hosts: ["open.feishu.cn"]
+      methods: [POST]
+      timeout_seconds: 30
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 调用飞书自定义机器人 Webhook, en: Call Feishu custom bot webhook }
+
+settings:
+  - key: enabled
+    label: 启用飞书消息渠道
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 10
+  - key: webhook_url
+    label: 飞书机器人 Webhook
+    description: 飞书自定义机器人的 Webhook 地址
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 20
+  - key: secret
+    label: 飞书签名密钥
+    description: 未启用签名校验时可留空
+    type: str
+    default: ''
+    ui:
+      component: password
+      order: 30
+  - key: message_template
+    label: 飞书消息模板
+    description: 支持 {site_name}、{site_url}、{title}、{content}、{recipient_count} 占位符
+    type: str
+    default: "【{site_name}】{title}\n{content}"
+    ui:
+      component: textarea
+      order: 40
+  - key: timeout_seconds
+    label: 请求超时（秒）
+    description: ''
+    type: int
+    default: 5
+    ui:
+      component: number
+      component_props: { min: 1, max: 30, step: 1 }
+      order: 50
+
+# 以下业务定义已迁移到 backend/hooks.py（Python Hook 声明）：
+#   - plugin_hooks     (1 个 Hook 消费: message_channel)
+#
+# Hook 声明由 HookRegistry.collect() 收集并与 YAML manifest 合并（Hook 优先）。
