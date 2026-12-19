@@ -1,8 +1,9 @@
+from src.tests.plugin_modules import plugin_paths_for
 import importlib.util
 from pathlib import Path
 
 
-BACKEND_PATH = Path(__file__).resolve().parents[2] / "backend" / "__init__.py"
+BACKEND_PATH = plugin_paths_for(__file__).root / "backend" / "__init__.py"
 SPEC = importlib.util.spec_from_file_location("message_feishu_backend_for_tests", BACKEND_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
