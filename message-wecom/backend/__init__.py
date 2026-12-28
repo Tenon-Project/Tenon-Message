@@ -1,3 +1,9 @@
+"""企业微信消息渠道插件后端。
+
+通过 message_channel Hook 提供渠道描述与发送能力：向企业微信群机器人
+Webhook 投递文本或 Markdown 消息，支持按配置与收件人手机号自动 @ 成员。
+"""
+
 from __future__ import annotations
 
 import re
@@ -12,6 +18,8 @@ _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}|\{([a-zA-Z
 
 
 def _safe_render(template: str, values: Mapping[str, object]) -> str:
+    """渲染模板占位符，缺失或为 None 的键替换为空串。"""
+
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1) or match.group(2) or ""
         if key not in values or values[key] is None:
@@ -23,16 +31,28 @@ def _safe_render(template: str, values: Mapping[str, object]) -> str:
 
 @plugin.lifecycle("load")
 def on_load(ctx):
+    """插件加载时记录日志。"""
     ctx.log.info("企业微信消息渠道插件已加载")
 
 
 @plugin.lifecycle("unload")
 def on_unload(ctx):
+    """插件卸载时记录日志。"""
     ctx.log.info("企业微信消息渠道插件已卸载")
 
 
 @plugin.plugin_hook("message_channel", description="提供企业微信消息渠道描述和发送能力。")
 def message_channel(ctx, payload=None, **_kwargs):
+    """按 action 分发渠道描述或消息发送请求。
+
+    Args:
+        ctx: 插件上下文，提供 settings 配置与受控网络出口。
+        payload: 请求载荷，action 取 describe 或 send。
+
+    Returns:
+        describe 返回渠道描述字典；send 返回发送结果；未知 action
+        返回带 error 的失败字典。
+    """
     normalized = payload if isinstance(payload, Mapping) else {}
     action = str(normalized.get("action") or "describe")
     if action == "describe":
@@ -43,6 +63,7 @@ def message_channel(ctx, payload=None, **_kwargs):
 
 
 def _describe(ctx):
+    """返回企业微信渠道的描述与配置状态。"""
     webhook = str(ctx.settings.get("webhook_url", "") or "").strip()
     return {
         "id": "wecom",
@@ -57,6 +78,7 @@ def _describe(ctx):
 
 
 def _send(ctx, payload):
+    """构造文本或 Markdown 消息体并投递到企业微信 Webhook。"""
     webhook = str(ctx.settings.get("webhook_url", "") or "").strip()
     if not bool(ctx.settings.get("enabled", True)):
         return {"ok": True, "skipped": True}
@@ -99,6 +121,7 @@ def _send(ctx, payload):
 
 
 def _resolve_mentioned_mobiles(ctx, payload):
+    """合并配置中的 @ 手机号与收件人手机号并去重。"""
     mobiles = _csv_setting(ctx, "mentioned_mobile_list")
     seen = set(mobiles)
     for item in payload.get("recipients") or ():
@@ -112,6 +135,7 @@ def _resolve_mentioned_mobiles(ctx, payload):
 
 
 def _render_markdown(ctx, payload, template_ctx):
+    """渲染 Markdown 消息：带级别的彩色标题、站点前缀与可选跳转链接。"""
     message = payload.get("message") if isinstance(payload.get("message"), Mapping) else {}
     site = payload.get("site") if isinstance(payload.get("site"), Mapping) else {}
     site_name = str(site.get("name") or "").strip()
@@ -131,6 +155,7 @@ def _render_markdown(ctx, payload, template_ctx):
 
 
 def _render_text(ctx, payload, template_ctx=None):
+    """按消息模板配置渲染文本消息内容。"""
     template_ctx = template_ctx if isinstance(template_ctx, Mapping) else {}
     message = payload.get("message") if isinstance(payload.get("message"), Mapping) else {}
     site = payload.get("site") if isinstance(payload.get("site"), Mapping) else {}
@@ -148,11 +173,13 @@ def _render_text(ctx, payload, template_ctx=None):
 
 
 def _csv_setting(ctx, key):
+    """解析逗号分隔的配置项为去空白的列表。"""
     raw = str(ctx.settings.get(key, "") or "")
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def _timeout(ctx):
+    """读取请求超时秒数，限制在 1-30 秒，异常时回退 5 秒。"""
     try:
         return max(1, min(30, int(ctx.settings.get("timeout_seconds", 5))))
     except Exception:

@@ -1,3 +1,10 @@
+"""阿里云短信消息渠道插件后端。
+
+通过 message_channel Hook 提供渠道描述与发送能力：按阿里云 RPC 签名
+规范（HMAC-SHA1）调用 SendSms API，向收件人手机号或全局兜底号码投递
+模板短信。
+"""
+
 from __future__ import annotations
 
 import base64
@@ -19,6 +26,8 @@ _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}|\{([a-zA-Z
 
 
 def _safe_render(template: str, values: Mapping[str, object]) -> str:
+    """渲染模板占位符，缺失或为 None 的键替换为空串。"""
+
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1) or match.group(2) or ""
         if key not in values or values[key] is None:
@@ -30,16 +39,28 @@ def _safe_render(template: str, values: Mapping[str, object]) -> str:
 
 @plugin.lifecycle("load")
 def on_load(ctx):
+    """插件加载时记录日志。"""
     ctx.log.info("阿里云短信消息渠道插件已加载")
 
 
 @plugin.lifecycle("unload")
 def on_unload(ctx):
+    """插件卸载时记录日志。"""
     ctx.log.info("阿里云短信消息渠道插件已卸载")
 
 
 @plugin.plugin_hook("message_channel", description="提供阿里云短信消息渠道描述和发送能力。")
 def message_channel(ctx, payload=None, **_kwargs):
+    """按 action 分发渠道描述或短信发送请求。
+
+    Args:
+        ctx: 插件上下文，提供 settings 配置与受控网络出口。
+        payload: 请求载荷，action 取 describe 或 send。
+
+    Returns:
+        describe 返回渠道描述字典；send 返回发送结果；未知 action
+        返回带 error 的失败字典。
+    """
     normalized = payload if isinstance(payload, Mapping) else {}
     action = str(normalized.get("action") or "describe")
     if action == "describe":
@@ -50,6 +71,7 @@ def message_channel(ctx, payload=None, **_kwargs):
 
 
 def _describe(ctx):
+    """返回阿里云短信渠道的描述与配置状态。"""
     enabled = bool(ctx.settings.get("enabled", True))
     configured = all([
         str(ctx.settings.get("access_key_id", "") or "").strip(),
@@ -70,6 +92,7 @@ def _describe(ctx):
 
 
 def _send(ctx, payload):
+    """签名并调用阿里云 SendSms API 发送模板短信。"""
     if not bool(ctx.settings.get("enabled", True)):
         return {"ok": True, "skipped": True}
     phones = _resolve_target_phones(ctx, payload)
@@ -117,6 +140,7 @@ def _send(ctx, payload):
 
 
 def _template_params(ctx, payload):
+    """组装模板参数：优先场景预设，否则解析 JSON 配置并渲染占位符。"""
     template_ctx = payload.get("template") if isinstance(payload.get("template"), Mapping) else {}
     preset_params = template_ctx.get("template_params")
     if isinstance(preset_params, Mapping) and preset_params:
@@ -168,15 +192,18 @@ def _resolve_target_phones(ctx, payload):
 
 
 def _phone_numbers(ctx):
+    """解析全局兜底手机号配置为去空白的列表。"""
     raw = str(ctx.settings.get("phone_numbers", "") or "")
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
 def _percent_encode(value):
+    """按阿里云规范做百分号编码（保留 ~）。"""
     return quote(str(value), safe="~")
 
 
 def _signature(params, access_key_secret):
+    """按阿里云 RPC 规范计算 HMAC-SHA1 请求签名。"""
     canonical = "&".join(f"{_percent_encode(key)}={_percent_encode(params[key])}" for key in sorted(params))
     string_to_sign = "GET&%2F&" + _percent_encode(canonical)
     digest = hmac.new((access_key_secret + "&").encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha1).digest()
@@ -184,6 +211,7 @@ def _signature(params, access_key_secret):
 
 
 def _timeout(ctx):
+    """读取请求超时秒数，限制在 1-30 秒，异常时回退 5 秒。"""
     try:
         return max(1, min(30, int(ctx.settings.get("timeout_seconds", 5))))
     except Exception:

@@ -1,3 +1,10 @@
+"""飞书消息渠道插件后端。
+
+通过 message_channel Hook 提供渠道描述与发送能力：向飞书自定义机器人
+Webhook 投递文本或级别交互卡片消息，配置签名密钥时附带 HMAC-SHA256
+签名。
+"""
+
 import base64
 import hashlib
 import hmac
@@ -29,6 +36,8 @@ _LEVEL_CARD_COLOR = {
 
 
 def _safe_render(template: str, values: Mapping[str, object]) -> str:
+    """渲染模板占位符，缺失或为 None 的键替换为空串。"""
+
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1) or match.group(2) or ""
         if key not in values or values[key] is None:
@@ -39,6 +48,8 @@ def _safe_render(template: str, values: Mapping[str, object]) -> str:
 
 
 class FeishuMessageChannelPlugin(PluginService):
+    """飞书消息渠道插件服务：文本/卡片消息构造、签名与 Webhook 投递。"""
+
     plugin_id = "message-feishu"
     plugin_name = "飞书消息渠道"
     version = "1.0.0"
@@ -46,16 +57,27 @@ class FeishuMessageChannelPlugin(PluginService):
     description = "通过飞书自定义机器人发送系统消息通知（支持文本与级别卡片）。"
 
     def on_load(self):
+        """插件加载时记录全局实例引用供 Hook 转发调用。"""
         global _plugin_instance
         _plugin_instance = self
         Log.info("飞书消息渠道插件已加载")
 
     def on_unload(self):
+        """插件卸载时清空全局实例引用。"""
         global _plugin_instance
         _plugin_instance = None
         Log.info("飞书消息渠道插件已卸载")
 
     def plugin_message_channel(self, payload=None):
+        """按 action 分发渠道描述或消息发送请求。
+
+        Args:
+            payload: 请求载荷，action 取 describe 或 send。
+
+        Returns:
+            describe 返回渠道描述字典；send 返回发送结果；未知 action
+            返回带 error 的失败字典。
+        """
         payload = payload or {}
         action = str(payload.get("action") or "describe")
         if action == "describe":
@@ -65,6 +87,7 @@ class FeishuMessageChannelPlugin(PluginService):
         return {"ok": False, "error": f"unsupported action: {action}"}
 
     def _describe(self):
+        """返回飞书渠道的描述与配置状态。"""
         webhook = str(self.get_setting("webhook_url", "") or "").strip()
         enabled = bool(self.get_setting("enabled", True))
         return {
@@ -79,6 +102,7 @@ class FeishuMessageChannelPlugin(PluginService):
         }
 
     def _send(self, payload):
+        """构造文本或卡片消息体并按需签名后投递到飞书 Webhook。"""
         webhook = str(self.get_setting("webhook_url", "") or "").strip()
         if not bool(self.get_setting("enabled", True)):
             return {"ok": True, "skipped": True}
@@ -114,6 +138,7 @@ class FeishuMessageChannelPlugin(PluginService):
         return {"ok": True}
 
     def _build_card_body(self, payload, template_ctx):
+        """按消息级别构造带颜色头部与可选跳转按钮的交互卡片消息体。"""
         message = payload.get("message") if isinstance(payload.get("message"), Mapping) else {}
         site = payload.get("site") if isinstance(payload.get("site"), Mapping) else {}
         level = str(message.get("level") or "info").lower()
@@ -158,6 +183,7 @@ class FeishuMessageChannelPlugin(PluginService):
         }
 
     def _render_text(self, payload, template_ctx=None):
+        """按消息模板配置渲染文本消息内容。"""
         template_ctx = template_ctx if isinstance(template_ctx, Mapping) else {}
         message = payload.get("message") or {}
         site = payload.get("site") or {}
@@ -175,11 +201,13 @@ class FeishuMessageChannelPlugin(PluginService):
 
     @staticmethod
     def _sign(timestamp, secret):
+        """按飞书签名规范计算 timestamp+secret 的 HMAC-SHA256 Base64 签名。"""
         string_to_sign = f"{timestamp}\n{secret}"
         digest = hmac.new(string_to_sign.encode("utf-8"), digestmod=hashlib.sha256).digest()
         return base64.b64encode(digest).decode("utf-8")
 
     def _timeout(self):
+        """读取请求超时秒数，限制在 1-30 秒，异常时回退 5 秒。"""
         try:
             return max(1, min(30, int(self.get_setting("timeout_seconds", 5))))
         except Exception:

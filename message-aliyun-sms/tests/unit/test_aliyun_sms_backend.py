@@ -1,3 +1,9 @@
+"""阿里云短信渠道后端单元测试。
+
+验证 action 分发、手机号解析、模板参数渲染、声明式网络出口使用，
+以及 v3 插件声明。
+"""
+
 from src.tests.plugin_modules import plugin_paths_for
 import importlib.util
 from pathlib import Path
@@ -11,6 +17,7 @@ ROOT = plugin_paths_for(__file__).root
 
 
 def _backend():
+    """按文件路径加载 backend 模块，返回已执行的模块对象。"""
     spec = importlib.util.spec_from_file_location("message_aliyun_sms_backend_for_tests", BACKEND_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -19,6 +26,7 @@ def _backend():
 
 
 def _context(settings, network=None):
+    """以给定配置与网络替身构造最小插件上下文。"""
     return SimpleNamespace(
         settings=SimpleNamespace(get=lambda key, default=None: settings.get(key, default)),
         network=network,
@@ -26,16 +34,19 @@ def _context(settings, network=None):
 
 
 def test_invalid_action_is_rejected():
+    """验证未知 action 被拒绝并返回错误信息。"""
     assert _backend().message_channel(_context({}), {"action": "bogus"}) == {
         "ok": False, "error": "unsupported action: bogus",
     }
 
 
 def test_phone_numbers_are_parsed_from_declared_setting():
+    """验证兜底手机号配置按逗号解析并去空白。"""
     assert _backend()._phone_numbers(_context({"phone_numbers": "+86123, 456 ,789"})) == ["+86123", "456", "789"]
 
 
 def test_template_params_parse_json_setting_and_render_values():
+    """验证模板参数 JSON 解析与占位符渲染结果正确。"""
     backend = _backend()
     rendered = backend._template_params(_context({
         "template_param_json": '{"summary": "{site_name} | {title} | {recipient_count}", "raw": 3}',
@@ -48,14 +59,18 @@ def test_template_params_parse_json_setting_and_render_values():
 
 
 def test_send_uses_declared_network_egress():
+    """验证发送经声明出口调用且返回请求 ID。"""
     backend = _backend()
     calls = []
 
     class Response:
+        """测试用 HTTP 响应替身。"""
+
         status_code = 200
 
         @staticmethod
         def json():
+            """返回固定的成功响应体。"""
             return {"Code": "OK", "RequestId": "req-1"}
 
     network = SimpleNamespace(get=lambda egress, **kwargs: calls.append((egress, kwargs)) or Response())
@@ -71,6 +86,7 @@ def test_send_uses_declared_network_egress():
 
 
 def test_aliyun_sms_uses_v3_plugin_declarations():
+    """验证清单声明 v3 且仅注册 message_channel 一个 Hook。"""
     manifest = yaml.safe_load((ROOT / "plugin.yaml").read_text(encoding="utf-8"))
     source = BACKEND_PATH.read_text(encoding="utf-8")
     assert manifest["api_version"] == 2

@@ -1,3 +1,8 @@
+"""飞书消息渠道后端单元测试。
+
+验证 action 分发、文本模板渲染，以及发送走命名网络出口与消息体内容。
+"""
+
 from src.tests.plugin_modules import plugin_paths_for
 import importlib.util
 from pathlib import Path
@@ -10,6 +15,7 @@ SPEC.loader.exec_module(MODULE)
 
 
 def test_invalid_action_is_rejected():
+    """验证未知 action 被拒绝并返回错误信息。"""
     plugin = MODULE.FeishuMessageChannelPlugin()
 
     assert plugin.plugin_message_channel({"action": "bogus"}) == {
@@ -19,6 +25,7 @@ def test_invalid_action_is_rejected():
 
 
 def test_render_text_uses_template_values():
+    """验证文本消息按模板占位符渲染出正确内容。"""
     plugin = MODULE.FeishuMessageChannelPlugin()
     plugin.get_setting = lambda key, default="": (
         "{site_name}|{title}|{recipient_count}"
@@ -34,6 +41,7 @@ def test_render_text_uses_template_values():
 
 
 def test_send_uses_named_network_egress():
+    """验证发送经命名出口投递且文本消息体正确。"""
     plugin = MODULE.FeishuMessageChannelPlugin()
     settings = {
         "enabled": True,
@@ -46,12 +54,16 @@ def test_send_uses_named_network_egress():
     calls = []
 
     class Response:
+        """测试用 HTTP 响应替身。"""
+
         status_code = 200
 
         def json(self):
+            """返回固定的成功响应体。"""
             return {"code": 0}
 
     def fake_post(url, **kwargs):
+        """记录调用参数并返回成功响应。"""
         calls.append((url, kwargs))
         return Response()
 
