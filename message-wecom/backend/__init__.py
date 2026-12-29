@@ -21,6 +21,7 @@ def _safe_render(template: str, values: Mapping[str, object]) -> str:
     """渲染模板占位符，缺失或为 None 的键替换为空串。"""
 
     def _replace(match: re.Match[str]) -> str:
+        """提取占位符键名，缺失或为 None 时返回空串，否则返回字符串化取值。"""
         key = match.group(1) or match.group(2) or ""
         if key not in values or values[key] is None:
             return ""
