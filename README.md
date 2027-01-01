@@ -1,6 +1,6 @@
 # Tenon-Message
 
-[Tenon](https://github.com/skyfsj/Tenon) 的内置消息通知插件组，负责将告警、审计和系统事件投递到外部渠道。
+[Tenon](https://github.com/Tenon-Project/Tenon) 的内置消息通知插件组，负责将告警、审计和系统事件投递到外部渠道。
 
 ## 包含插件
 
